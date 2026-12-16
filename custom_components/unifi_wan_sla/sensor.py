@@ -59,6 +59,8 @@ def _connection_attrs(wan: WanData) -> dict[str, Any]:
         "isp_download_capacity_kbps": wan.capacity_download_kbps,
         "isp_upload_capacity_kbps": wan.capacity_upload_kbps,
         "sla_monitor": wan.sla_status,
+        "downtime_events_24h": wan.sla_details.get("downtime_events_24h"),
+        "downtime_seconds_24h": wan.sla_details.get("downtime_seconds_24h"),
         "load_balancing": wan.load_balancing or None,
         "data_sources": wan.sources,
     }
@@ -69,6 +71,7 @@ def _sla_attrs(wan: WanData) -> dict[str, Any]:
         "verification_servers": len(wan.probes),
         "failing_servers": [p.name for p in wan.probes.values() if p.status not in (None, "up", "ok")],
         "derived": wan.sources.get("sla_status") == "derived",
+        **{k: v for k, v in wan.sla_details.items() if not k.startswith("downtime_")},
     }
 
 
@@ -144,7 +147,7 @@ WAN_SENSORS: tuple[WanSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
         value_fn=lambda w: w.peak_download_pct,
-        attrs_fn=lambda w: {"isp_download_capacity_kbps": w.capacity_download_kbps},
+        attrs_fn=lambda w: {"peak_kbps": w.peak_download_kbps, "isp_download_capacity_kbps": w.capacity_download_kbps},
         source_field="peak_download_pct",
     ),
     WanSensorDescription(
@@ -154,7 +157,7 @@ WAN_SENSORS: tuple[WanSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
         value_fn=lambda w: w.peak_upload_pct,
-        attrs_fn=lambda w: {"isp_upload_capacity_kbps": w.capacity_upload_kbps},
+        attrs_fn=lambda w: {"peak_kbps": w.peak_upload_kbps, "isp_upload_capacity_kbps": w.capacity_upload_kbps},
         source_field="peak_upload_pct",
     ),
     WanSensorDescription(

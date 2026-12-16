@@ -22,13 +22,13 @@ Per WAN interface:
 
 | Sensor | Unit | Notes |
 |---|---|---|
-| Connection state | `online` / `degraded` / `offline` | Attributes: health, ISP, interface, port, IPv4/IPv6, link speed, duplex, ISP capacity, load-balancing |
-| SLA monitor | `passing` / `failing` | Attributes: number of verification servers, failing servers |
+| Connection state | `online` / `degraded` / `offline` | Attributes: health, ISP, interface, port, IPv4/IPv6, link speed, duplex, ISP capacity, active/failover, downtime events & seconds (24h) |
+| SLA monitor | `passing` / `failing` | From UniFi's latest SLA evaluation. Attributes: `high_latency`, `packet_loss`, `wan_downtime`, `sla_verification_server`, failing servers |
 | Latency | ms | |
 | Packet loss | % | |
 | Internet uptime 24h | % | |
 | Download / Upload throughput | kbit/s | Display unit can be changed to Mbit/s in HA |
-| Peak download / upload utilization 24h | % | From UniFi if available, otherwise observed peak vs. ISP capacity |
+| Peak download / upload utilization 24h | % | UniFi peak rate vs. ISP capacity (attribute `peak_kbps`); falls back to locally observed peak |
 | IPv4 address | – | Diagnostic, disabled by default |
 
 Per SLA verification server (e.g. `Ping (ping.ui.com)`, `DNS (1.1.1.1)`):
@@ -70,13 +70,17 @@ Copy `custom_components/unifi_wan_sla` into `<config>/custom_components/` and re
 
 | Endpoint | Used for |
 |---|---|
-| `/proxy/network/api/s/{site}/stat/device` | WAN ports, IPs, link, throughput, `uptime_stats` (latency, availability, verification servers), ISP (required) |
+| `/proxy/network/api/s/{site}/stat/device` | WAN ports, IPs, link, throughput, `uptime_stats` (latency, verification servers from `alerting_monitors`), ISP (required) |
 | `/proxy/network/v2/api/site/{site}/wan/load-balancing` | Failover / load-balancing state (optional) |
-| `/proxy/network/v2/api/site/{site}/aggregated-dashboard` | Packet loss, SLA, health, peak utilization when provided (optional) |
+| `/proxy/network/v2/api/site/{site}/aggregated-dashboard` | 24h uptime, SLA evaluation history, downtime events, peak rates, ISP capacity (optional) |
 | `/proxy/network/api/s/{site}/rest/networkconf` | WAN network name and ISP download/upload capacity (optional) |
 | `/proxy/network/api/s/{site}/stat/health` | ISP name fallback (optional) |
 
 Each sensor has a `source` attribute: `stat/device`, `v2`, `rest/networkconf`, `derived` (calculated from verification servers) or `observed` (rolling 24h peak measured by the integration).
+
+## Icon
+
+The integration ships its own icon and logo in `custom_components/unifi_wan_sla/brand/` (shown by Home Assistant 2026.3+). It is an original design in UniFi-like colors, not an Ubiquiti logo.
 
 ## Troubleshooting / adapting to new UniFi versions
 

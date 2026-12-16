@@ -42,12 +42,16 @@ class WanData:
     upload_kbps: float | None = None
     peak_download_pct: float | None = None
     peak_upload_pct: float | None = None
+    peak_download_kbps: float | None = None
+    peak_upload_kbps: float | None = None
     speed_mbps: int | None = None
     full_duplex: bool | None = None
     capacity_download_kbps: float | None = None
     capacity_upload_kbps: float | None = None
     sla_status: str | None = None
     load_balancing: dict[str, Any] = field(default_factory=dict)
+    # latest SLA evaluation flags + downtime summary from v2 wan_history
+    sla_details: dict[str, Any] = field(default_factory=dict)
     probes: dict[str, SlaProbe] = field(default_factory=dict)
     # field name -> where the value came from (stat/device, v2, derived, observed)
     sources: dict[str, str] = field(default_factory=dict)

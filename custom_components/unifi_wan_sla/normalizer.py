@@ -180,6 +180,24 @@ PROBE_TYPE_MAP = {
     "tcp": "tcp",
 }
 PROBE_TYPE_LABEL = {"ping": "Ping", "dns": "DNS", "http": "HTTP", "tcp": "TCP"}
+PROBE_STATUS_MAP = {
+    "good": "up",
+    "ok": "up",
+    "up": "up",
+    "healthy": "up",
+    "excellent": "up",
+    "fair": "degraded",
+    "warning": "degraded",
+    "degraded": "degraded",
+    "poor": "down",
+    "bad": "down",
+    "critical": "down",
+    "down": "down",
+    "failed": "down",
+}
+# Flags of v2 wan_history.health_history entries; any of these marks the SLA as failing.
+SLA_FAILURE_FLAGS = ("high_latency", "packet_loss", "wan_downtime")
+HEALTH_FLAGS = (*SLA_FAILURE_FLAGS, "failover_wan_active", "wan2_failover_active")
 
 
 # --------------------------------------------------------------------------- helpers
@@ -296,6 +314,39 @@ def key_summary(payload: Any, depth: int = 2) -> Any:
     return type(payload).__name__
 
 
+def _percent(sources: Iterable[dict[str, Any]], keys: Iterable[str]) -> float | None:
+    """First value of ``keys`` across ``sources`` that is a valid percentage (0-100)."""
+    keys = tuple(keys)
+    for source in sources:
+        for key in keys:
+            number = to_float(source.get(key))
+            if number is not None and 0 <= number <= 100:
+                return number
+    return None
+
+
+def _deep_float(sources: Iterable[dict[str, Any]], key: str) -> float | None:
+    """First numeric ``key`` found anywhere inside ``sources``."""
+    for source in sources:
+        for entry in iter_dicts(source):
+            number = to_float(entry.get(key))
+            if number is not None:
+                return number
+    return None
+
+
+def _latest_health_entry(sources: Iterable[dict[str, Any]]) -> dict[str, Any] | None:
+    """Newest SLA evaluation from v2 ``health_history`` (dicts with boolean health flags)."""
+    latest: dict[str, Any] | None = None
+    for source in sources:
+        for entry in iter_dicts(source):
+            if not any(isinstance(entry.get(flag), bool) for flag in SLA_FAILURE_FLAGS):
+                continue
+            if latest is None or (entry.get("timestamp") or 0) >= (latest.get("timestamp") or 0):
+                latest = entry
+    return latest
+
+
 # --------------------------------------------------------------------------- peak tracking
 
 
@@ -395,9 +446,9 @@ def _probe_from_dict(entry: dict[str, Any], source: str) -> SlaProbe | None:
     raw_type = pick(entry, "probe_type")
     probe_type = PROBE_TYPE_MAP.get(_token(raw_type), _token(raw_type) or "ping") if raw_type else "ping"
     label = PROBE_TYPE_LABEL.get(probe_type, probe_type.upper())
-    status_raw = entry.get("status") or entry.get("state")
+    status_raw = entry.get("status") or entry.get("state") or entry.get("health")
     if isinstance(status_raw, str) and status_raw:
-        status = status_raw.lower()
+        status = PROBE_STATUS_MAP.get(_token(status_raw), status_raw.lower())
     elif availability is None:
         status = None
     elif availability <= 0:
@@ -589,13 +640,16 @@ def _build_wan(
         if value is not None:
             src[attr] = SRC_NETWORKCONF
         else:
-            value = pick_float(v2, alias)
+            # v2 wan_details.isp.capabilities (nested)
+            value = next((v for k in ALIASES[alias] if (v := _deep_float(v2, k)) is not None), None)
             if value is not None:
                 src[attr] = SRC_V2
         setattr(wan, attr, value)
 
     # --- verification servers
-    probes = extract_probes(uptime.get("monitors") or [], SRC_DEVICE)
+    # "alerting_monitors" are the SLA verification servers shown in the UI; older
+    # releases only report "monitors" (internet connectivity monitors).
+    probes = extract_probes(uptime.get("alerting_monitors") or uptime.get("monitors") or [], SRC_DEVICE)
     for entry in v2:
         for probe_key, probe in extract_probes(entry, SRC_V2).items():
             existing = probes.get(probe_key)
@@ -628,14 +682,23 @@ def _build_wan(
     wan.latency_ms = value
 
     # --- internet uptime 24h
-    value = pick_float([uptime], "uptime")
+    # v2 wan_history reports the real 24h percentage; uptime_stats.availability only
+    # covers the time since the gateway booted.
+    value = _percent(v2, (*ALIASES["uptime"], "uptime"))
     if value is not None:
-        src["uptime_24h"] = SRC_DEVICE
+        src["uptime_24h"] = SRC_V2
     else:
-        value = pick_float(v2, "uptime")
+        value = pick_float([uptime], "uptime")
         if value is not None:
-            src["uptime_24h"] = SRC_V2
+            src["uptime_24h"] = SRC_DEVICE
     wan.uptime_24h = value
+
+    # --- downtime events (v2 wan_history.downtime_history)
+    downtimes = [d for e in v2 for d in iter_dicts(e) if isinstance(d.get("downtime_in_seconds"), (int, float))]
+    if downtimes:
+        unique = {d.get("id") or (d.get("timestamp"), d["downtime_in_seconds"]): d for d in downtimes}
+        wan.sla_details["downtime_events_24h"] = len(unique)
+        wan.sla_details["downtime_seconds_24h"] = sum(d["downtime_in_seconds"] for d in unique.values())
 
     # --- packet loss
     value = pick_float([uptime, port], "packet_loss")
@@ -654,8 +717,17 @@ def _build_wan(
 
     # --- SLA monitor
     sla = map_value(pick_many([uptime, *v2], "sla"), SLA_MAP)
+    latest = _latest_health_entry(v2)
     if sla is not None:
         src["sla_status"] = SRC_V2 if pick(uptime, "sla") is None else SRC_DEVICE
+    elif latest is not None:
+        # v2 wan_history.health_history: the newest 5-minute SLA evaluation
+        flags = {name: bool(latest.get(name)) for name in HEALTH_FLAGS if name in latest}
+        wan.sla_details.update(flags)
+        if latest.get("sla_verification_server"):
+            wan.sla_details["sla_verification_server"] = latest["sla_verification_server"]
+        sla = SLA_FAILING if any(flags.get(f) for f in SLA_FAILURE_FLAGS) else SLA_PASSING
+        src["sla_status"] = SRC_V2
     elif probes:
         failing = any(
             (p.availability is not None and p.availability < SLA_FALLBACK_MIN_AVAILABILITY)
@@ -695,12 +767,29 @@ def _build_wan(
         for field_name in ("mode", "priority", "weight", "state", "status", "failover_priority", "load_balance_weight"):
             if field_name in entry and not isinstance(entry[field_name], (dict, list)):
                 wan.load_balancing.setdefault(field_name, entry[field_name])
+    for entry in v2:
+        for field_name in ("is_active", "uplink_type"):
+            if field_name in entry and not isinstance(entry[field_name], (dict, list)):
+                wan.load_balancing.setdefault(field_name, entry[field_name])
 
     # --- peak utilization 24h
     for attr, alias in (("peak_download_pct", "peak_down"), ("peak_upload_pct", "peak_up")):
         value = pick_float(v2, alias)
         if value is not None:
             setattr(wan, attr, value)
+            src[attr] = SRC_V2
+    # v2 wan_details.stats.activity.max_{rx,tx}_bytes-r: peak bytes/s in the dashboard window
+    for attr, rate_attr, field_name, capacity in (
+        ("peak_download_pct", "peak_download_kbps", "max_rx_bytes-r", wan.capacity_download_kbps),
+        ("peak_upload_pct", "peak_upload_kbps", "max_tx_bytes-r", wan.capacity_upload_kbps),
+    ):
+        peak_bytes = _deep_float(v2, field_name)
+        if peak_bytes is None:
+            continue
+        peak_kbps = round(peak_bytes * 8 / 1000, 1)
+        setattr(wan, rate_attr, peak_kbps)
+        if getattr(wan, attr) is None and capacity:
+            setattr(wan, attr, round(min(peak_kbps / capacity * 100, 999.0), 1))
             src[attr] = SRC_V2
     if peak_tracker is not None:
         peak_tracker.add(key, now, wan.download_kbps, wan.upload_kbps)

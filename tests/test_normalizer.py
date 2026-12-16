@@ -147,3 +147,86 @@ def test_peak_tracker_window() -> None:
     assert tracker.peak("wan1") == (100, 10)
     tracker.add("wan1", 20, 20, 2)
     assert tracker.peak("wan1") == (20, 2)
+
+
+def test_unifi_network_v10_schema() -> None:
+    """Shape reported by a UDM on UniFi OS 6 / Network 10 (alerting_monitors + v2 wan_history)."""
+    gateway = {
+        "type": "udm",
+        "name": "GW",
+        "wan1": {"ifname": "eth4", "up": True, "ip": "10.0.0.2", "rx_bytes-r": 0, "tx_bytes-r": 0},
+        "last_wan_status": {"WAN": "online"},
+        "uptime_stats": {
+            "WAN": {
+                "availability": 100.0,
+                "latency_average": 0,
+                "uptime": 5685,
+                "alerting_monitors": [
+                    {
+                        "availability": 100.0,
+                        "health": "good",
+                        "latency_average": 0,
+                        "target": "isp.example",
+                        "type": "icmp",
+                    },
+                    {
+                        "availability": 100.0,
+                        "health": "poor",
+                        "latency_average": 28,
+                        "target": "8.8.8.8",
+                        "type": "dns",
+                    },
+                ],
+                "monitors": [
+                    {"availability": 100.0, "latency_average": 24, "target": "google.com", "type": "icmp"},
+                ],
+            }
+        },
+    }
+    dashboard = {
+        "wan": {
+            "wan_details": [
+                {
+                    "network_group": "WAN",
+                    "isp": {"name": "ISP", "capabilities": {"download_kilobits_per_second": 1_000_000}},
+                    "stats": {"activity": {"max_rx_bytes-r": 77_229_311, "max_tx_bytes-r": 24_855_564}},
+                    "status": {"interface_name": "eth4", "is_active": True, "state": "up", "uplink_type": "wired"},
+                }
+            ]
+        },
+        "wan_history": {
+            "wan_history_details": [
+                {
+                    "network_group": "WAN",
+                    "uptime": 99.96,
+                    "downtime_history": [
+                        {"id": "a", "downtime_in_seconds": 5, "wan_network_group": "WAN"},
+                        {"id": "b", "downtime_in_seconds": 14, "wan_network_group": "WAN"},
+                    ],
+                    "health_history": [
+                        {"timestamp": 1, "high_latency": False, "packet_loss": False, "wan_downtime": False},
+                        {
+                            "timestamp": 2,
+                            "high_latency": True,
+                            "packet_loss": False,
+                            "wan_downtime": False,
+                            "sla_verification_server": "isp.example",
+                        },
+                    ],
+                }
+            ]
+        },
+    }
+    wan = normalize({RAW_DEVICES: {"data": [gateway]}, RAW_DASHBOARD: dashboard}, now=0.0).wans["wan1"]
+    assert set(wan.probes) == {"ping_isp_example", "dns_8_8_8_8"}  # monitors ignored
+    assert wan.probes["dns_8_8_8_8"].status == "down"
+    assert wan.uptime_24h == 99.96 and wan.sources["uptime_24h"] == "v2"
+    assert wan.peak_download_kbps == 617834.5
+    assert wan.peak_download_pct == 61.8
+    assert wan.sla_status == "failing" and wan.sources["sla_status"] == "v2"
+    assert wan.sla_details["high_latency"] is True
+    assert wan.sla_details["sla_verification_server"] == "isp.example"
+    assert wan.sla_details["downtime_events_24h"] == 2
+    assert wan.sla_details["downtime_seconds_24h"] == 19
+    assert wan.status == "degraded"
+    assert wan.load_balancing["is_active"] is True
