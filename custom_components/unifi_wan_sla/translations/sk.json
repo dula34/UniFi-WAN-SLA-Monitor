@@ -1,0 +1,125 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "UniFi brána",
+        "description": "Pripojenie k lokálnej UniFi OS bráne (UDM, UCG, UXG, Cloud Key s Network).",
+        "data": {
+          "host": "Hostiteľ",
+          "site": "Site",
+          "auth_type": "Overovanie",
+          "verify_ssl": "Overovať SSL certifikát",
+          "scan_interval": "Interval aktualizácie"
+        },
+        "data_description": {
+          "host": "IP adresa alebo názov brány, napr. 192.168.1.1 alebo https://unifi.local",
+          "site": "Názov UniFi Network site (zvyčajne 'default').",
+          "verify_ssl": "Nechaj vypnuté pre predvolený self-signed certifikát brány.",
+          "scan_interval": "Interval dopytovania v sekundách."
+        }
+      },
+      "local_user": {
+        "title": "Lokálny UniFi OS používateľ",
+        "description": "Zadaj lokálneho (nie SSO) UniFi OS používateľa pre {host}. Stačí rola Network len na čítanie.",
+        "data": {
+          "username": "Používateľské meno",
+          "password": "Heslo"
+        }
+      },
+      "api_key": {
+        "title": "UniFi API kľúč",
+        "description": "Zadaj API kľúč pre {host} (UniFi Network → Settings → Control Plane → Integrations).",
+        "data": {
+          "api_key": "API kľúč"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opätovné prihlásenie",
+        "description": "Prihlasovacie údaje pre {host} už nefungujú. Zadaj nové.",
+        "data": {
+          "username": "Používateľské meno",
+          "password": "Heslo",
+          "api_key": "API kľúč"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Nepodarilo sa pripojiť k bráne.",
+      "invalid_auth": "Neplatné prihlasovacie údaje alebo API kľúč.",
+      "invalid_site": "UniFi site neexistuje.",
+      "no_gateway": "V tejto site sa nenašla žiadna UniFi brána.",
+      "unknown": "Neočakávaná chyba."
+    },
+    "abort": {
+      "already_configured": "Táto brána a site sú už nakonfigurované.",
+      "reauth_successful": "Opätovné prihlásenie prebehlo úspešne."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Nastavenia UniFi WAN SLA Monitor",
+        "data": {
+          "scan_interval": "Interval aktualizácie"
+        }
+      }
+    }
+  },
+  "selector": {
+    "auth_type": {
+      "options": {
+        "local_user": "Lokálny UniFi OS používateľ",
+        "api_key": "API kľúč"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "connection_state": {
+        "name": "Stav pripojenia",
+        "state": {
+          "online": "Online",
+          "degraded": "Zhoršené",
+          "offline": "Offline"
+        }
+      },
+      "sla_monitor": {
+        "name": "SLA monitor",
+        "state": {
+          "passing": "Vyhovuje",
+          "failing": "Nevyhovuje"
+        }
+      },
+      "latency": {
+        "name": "Odozva"
+      },
+      "packet_loss": {
+        "name": "Strata paketov"
+      },
+      "uptime_24h": {
+        "name": "Dostupnosť internetu 24h"
+      },
+      "download_throughput": {
+        "name": "Priepustnosť sťahovania"
+      },
+      "upload_throughput": {
+        "name": "Priepustnosť odosielania"
+      },
+      "peak_download_utilization": {
+        "name": "Špičkové využitie sťahovania 24h"
+      },
+      "peak_upload_utilization": {
+        "name": "Špičkové využitie odosielania 24h"
+      },
+      "ipv4_address": {
+        "name": "IPv4 adresa"
+      },
+      "probe_latency": {
+        "name": "{probe} – odozva"
+      },
+      "probe_availability": {
+        "name": "{probe} – dostupnosť"
+      }
+    }
+  }
+}

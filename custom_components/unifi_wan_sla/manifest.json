@@ -1,0 +1,14 @@
+{
+  "domain": "unifi_wan_sla",
+  "name": "UniFi WAN SLA Monitor",
+  "codeowners": ["@dula34"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/dula34/UniFi-WAN-SLA-Monitor",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/dula34/UniFi-WAN-SLA-Monitor/issues",
+  "loggers": ["custom_components.unifi_wan_sla"],
+  "requirements": ["aiohttp>=3.8.0"],
+  "version": "1.0.0"
+}

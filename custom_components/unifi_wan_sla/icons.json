@@ -1,0 +1,24 @@
+{
+  "entity": {
+    "sensor": {
+      "connection_state": {
+        "default": "mdi:wan",
+        "state": { "offline": "mdi:lan-disconnect", "degraded": "mdi:lan-pending" }
+      },
+      "sla_monitor": {
+        "default": "mdi:shield-check",
+        "state": { "failing": "mdi:shield-alert" }
+      },
+      "latency": { "default": "mdi:timer-outline" },
+      "packet_loss": { "default": "mdi:package-variant-remove" },
+      "uptime_24h": { "default": "mdi:percent-circle-outline" },
+      "download_throughput": { "default": "mdi:download-network" },
+      "upload_throughput": { "default": "mdi:upload-network" },
+      "peak_download_utilization": { "default": "mdi:speedometer" },
+      "peak_upload_utilization": { "default": "mdi:speedometer" },
+      "ipv4_address": { "default": "mdi:ip-network" },
+      "probe_latency": { "default": "mdi:timer-sand" },
+      "probe_availability": { "default": "mdi:server-network" }
+    }
+  }
+}

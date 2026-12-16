@@ -1,0 +1,125 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "UniFi gateway",
+        "description": "Connect to a local UniFi OS gateway (UDM, UCG, UXG, Cloud Key with Network).",
+        "data": {
+          "host": "Host",
+          "site": "Site",
+          "auth_type": "Authentication",
+          "verify_ssl": "Verify SSL certificate",
+          "scan_interval": "Scan interval"
+        },
+        "data_description": {
+          "host": "IP address or hostname of the gateway, e.g. 192.168.1.1 or https://unifi.local",
+          "site": "UniFi Network site name (usually 'default').",
+          "verify_ssl": "Leave off for the default self-signed gateway certificate.",
+          "scan_interval": "Polling interval in seconds."
+        }
+      },
+      "local_user": {
+        "title": "Local UniFi OS user",
+        "description": "Enter a local (non-SSO) UniFi OS user for {host}. A read-only Network role is enough.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "api_key": {
+        "title": "UniFi API key",
+        "description": "Enter an API key for {host} (UniFi Network → Settings → Control Plane → Integrations).",
+        "data": {
+          "api_key": "API key"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate",
+        "description": "The credentials for {host} no longer work. Enter new ones.",
+        "data": {
+          "username": "Username",
+          "password": "Password",
+          "api_key": "API key"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to the gateway.",
+      "invalid_auth": "Invalid credentials or API key.",
+      "invalid_site": "The UniFi site does not exist.",
+      "no_gateway": "No UniFi gateway was found in this site.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This gateway and site are already configured.",
+      "reauth_successful": "Re-authentication was successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "UniFi WAN SLA Monitor options",
+        "data": {
+          "scan_interval": "Scan interval"
+        }
+      }
+    }
+  },
+  "selector": {
+    "auth_type": {
+      "options": {
+        "local_user": "Local UniFi OS user",
+        "api_key": "API key"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "connection_state": {
+        "name": "Connection state",
+        "state": {
+          "online": "Online",
+          "degraded": "Degraded",
+          "offline": "Offline"
+        }
+      },
+      "sla_monitor": {
+        "name": "SLA monitor",
+        "state": {
+          "passing": "Passing",
+          "failing": "Failing"
+        }
+      },
+      "latency": {
+        "name": "Latency"
+      },
+      "packet_loss": {
+        "name": "Packet loss"
+      },
+      "uptime_24h": {
+        "name": "Internet uptime 24h"
+      },
+      "download_throughput": {
+        "name": "Download throughput"
+      },
+      "upload_throughput": {
+        "name": "Upload throughput"
+      },
+      "peak_download_utilization": {
+        "name": "Peak download utilization 24h"
+      },
+      "peak_upload_utilization": {
+        "name": "Peak upload utilization 24h"
+      },
+      "ipv4_address": {
+        "name": "IPv4 address"
+      },
+      "probe_latency": {
+        "name": "{probe} latency"
+      },
+      "probe_availability": {
+        "name": "{probe} availability"
+      }
+    }
+  }
+}
