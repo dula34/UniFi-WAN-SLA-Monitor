@@ -9,6 +9,6 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/dula34/UniFi-WAN-SLA-Monitor/issues",
   "loggers": ["custom_components.unifi_wan_sla"],
-  "requirements": ["aiohttp>=3.8.0"],
+  "requirements": [],
   "version": "1.0.0"
 }

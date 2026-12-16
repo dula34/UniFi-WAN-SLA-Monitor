@@ -12,7 +12,7 @@
           "scan_interval": "Scan interval"
         },
         "data_description": {
-          "host": "IP address or hostname of the gateway, e.g. 192.168.1.1 or https://unifi.local",
+          "host": "IP address or hostname of the gateway, e.g. 192.168.1.1",
           "site": "UniFi Network site name (usually 'default').",
           "verify_ssl": "Leave off for the default self-signed gateway certificate.",
           "scan_interval": "Polling interval in seconds."
